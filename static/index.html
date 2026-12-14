@@ -1,0 +1,1014 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WB TokenPulse — Telemetria &amp; Controle Ativo de Tokens</title>
+  <link rel="stylesheet" href="/static/disk_monitor.css" />
+  <style>
+    :root {
+      --bg: #090e1a;
+      --bg2: #111827;
+      --bg3: #182235;
+      --border: #24324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --teal: #2dd4bf;
+      --amber: #f59e0b;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --green: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .mono { font-family: 'Cascadia Code', 'Consolas', monospace; font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(9, 14, 26, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo-dot {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 15px;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+    .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand small { display: block; color: var(--muted); font-size: 11.5px; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px;
+      background: var(--bg2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.off { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+    select, input, button {
+      font-family: inherit; font-size: 13px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg2); color: var(--text);
+      padding: 7px 11px; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--cyan); }
+    button {
+      cursor: pointer; font-weight: 600; transition: all 0.15s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover { border-color: var(--cyan); background: var(--bg3); }
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      border-color: transparent; color: #fff;
+    }
+    button.primary:hover { filter: brightness(1.1); }
+
+    /* Tabs */
+    nav.tabs {
+      display: flex; gap: 6px; overflow-x: auto;
+      padding: 12px 24px 0; border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .tab-btn {
+      border: none; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+      background: transparent; color: var(--muted); padding: 10px 16px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(56,189,248,0.06); }
+    .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); background: rgba(56,189,248,0.08); }
+
+    /* Layout */
+    main { max-width: 1460px; margin: 0 auto; padding: 20px 24px 48px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .card {
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .c-cyan { color: var(--cyan); }
+    .c-teal { color: var(--teal); }
+    .c-amber { color: var(--amber); }
+    .c-green { color: var(--green); }
+    .c-rose { color: var(--rose); }
+    .c-violet { color: var(--violet); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 980px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .card-title {
+      font-size: 15px; font-weight: 700; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card-title span.sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+    /* Bars */
+    .bar-row { margin-bottom: 11px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; gap: 8px; }
+    .bar-track { height: 9px; border-radius: 999px; background: var(--bg3); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--teal)); }
+
+    /* Services grid */
+    .svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .svc-item {
+      background: var(--bg3); border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 13px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .svc-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13px; }
+    .svc-meta { font-size: 11.5px; color: var(--muted); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; font-size: 11.5px; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.04em; padding: 9px 10px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 9px 10px; border-bottom: 1px solid rgba(36, 50, 74, 0.55); vertical-align: middle; }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    .num-col { text-align: right; white-space: nowrap; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      background: rgba(56, 189, 248, 0.14); color: var(--cyan); white-space: nowrap;
+    }
+    .badge.teal { background: rgba(45, 212, 191, 0.14); color: var(--teal); }
+    .badge.amber { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
+    .badge.rose { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
+    .badge.violet { background: rgba(167, 139, 250, 0.15); color: var(--violet); }
+
+    /* Heatmap */
+    .heatmap-grid {
+      display: grid; grid-template-columns: 44px repeat(24, minmax(18px, 1fr)); gap: 3px;
+      align-items: center; margin-top: 8px;
+    }
+    .hm-label { font-size: 11px; color: var(--muted); text-align: center; }
+    .hm-cell {
+      aspect-ratio: 1 / 1; border-radius: 4px; background: var(--bg3);
+      border: 1px solid rgba(255,255,255,0.03); cursor: default;
+      transition: transform 0.1s ease;
+    }
+    .hm-cell:hover { transform: scale(1.22); border-color: #fff; z-index: 5; }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .check-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--cyan); }
+
+    pre.codebox {
+      background: #070b14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; overflow-x: auto; font-size: 12.5px; color: #cbd5e1;
+      max-height: 320px; white-space: pre-wrap;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 60;
+      background: var(--bg3); border: 1px solid var(--cyan); color: var(--text);
+      padding: 10px 16px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      display: none; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo-dot">WB</div>
+      <div>
+        <h1>WB TokenPulse</h1>
+        <small>Telemetria Total, Autopilot &amp; Soberania Local — Localhost</small>
+      </div>
+    </div>
+
+    <div class="controls">
+      <span class="pill"><span class="dot" id="sse-dot"></span><span id="sse-label">Ao vivo</span></span>
+      <select id="period-select">
+        <option value="1">Últimas 24h</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="30" selected>Últimos 30 dias</option>
+        <option value="0">Todo o histórico</option>
+      </select>
+      <select id="app-select">
+        <option value="all">Todos os Apps</option>
+      </select>
+      <button id="btn-scan" class="primary">↻ Sincronizar</button>
+      <button id="btn-csv">⬇ CSV</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="overview">Visão Geral</button>
+    <button class="tab-btn" data-tab="firehose">Live Firehose</button>
+    <button class="tab-btn" data-tab="heatmap">Horários &amp; Mapa de Calor</button>
+    <button class="tab-btn" data-tab="models">Apps, Modelos &amp; Projetos</button>
+    <button class="tab-btn" data-tab="autopilot">Autopilot &amp; Quota Shield</button>
+    <button class="tab-btn" data-tab="brain">Soberania, Caveman &amp; Obsidian</button>
+    <button class="tab-btn" data-tab="disks">💾 Discos &amp; Espaço</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-pane active">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Tokens Totais</div>
+          <div class="kpi-value c-cyan mono" id="kpi-tokens">—</div>
+          <div class="kpi-sub" id="kpi-tokens-sub">Entrada + Saída + Cache</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Chamadas Registradas</div>
+          <div class="kpi-value mono" id="kpi-calls">—</div>
+          <div class="kpi-sub" id="kpi-calls-sub">Apps e modelos ativos</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Custo Estimado (API)</div>
+          <div class="kpi-value c-amber mono" id="kpi-cost">—</div>
+          <div class="kpi-sub">Referência de tabela dos provedores</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Custo Evitado (ROI)</div>
+          <div class="kpi-value c-green mono" id="kpi-saved">—</div>
+          <div class="kpi-sub">Economia por Prompt Cache, Rotas Free e GPU Local</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Cache Hit &amp; Soberania</div>
+          <div class="kpi-value c-teal mono" id="kpi-cache">—</div>
+          <div class="kpi-sub" id="kpi-sov-sub">Soberania local: —</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Consumo Diário de Tokens <span class="sub" id="daily-sub"></span></div>
+          <div id="daily-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Consumo por Aplicativo <span class="sub">Ordenado por volume</span></div>
+          <div id="app-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Serviços de IA Locais no Localhost <span class="sub" id="last-scan-label"></span></div>
+        <div class="svc-grid" id="services-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE FIREHOSE -->
+    <section id="tab-firehose" class="tab-pane">
+      <div class="card">
+        <div class="card-title">
+          <span>Stream de Chamadas Recentes</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="filter-model" placeholder="Filtrar modelo (ex: sonnet, codex)..." style="width:230px;" />
+            <button id="btn-refresh-events">Atualizar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Horário</th>
+                <th>App</th>
+                <th>Modelo</th>
+                <th>Projeto</th>
+                <th class="num-col">Entrada</th>
+                <th class="num-col">Saída</th>
+                <th class="num-col">Cache Read</th>
+                <th class="num-col">Total</th>
+                <th class="num-col">Custo</th>
+                <th>Fonte</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HEATMAP & HOURS -->
+    <section id="tab-heatmap" class="tab-pane">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title">Mapa de Calor 24×7 <span class="sub">Dia da semana × Hora local (passe o mouse para detalhes)</span></div>
+        <div id="heatmap-container"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Distribuição por Hora do Dia (00h–23h) <span class="sub">Tokens acumulados por horário</span></div>
+        <div id="hourly-chart"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: APPS, MODELS & PROJECTS -->
+    <section id="tab-models" class="tab-pane">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title">Detalhamento por Modelo</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th>Provedor</th>
+                <th class="num-col">Chamadas</th>
+                <th class="num-col">Input</th>
+                <th class="num-col">Output</th>
+                <th class="num-col">Cache Read</th>
+                <th class="num-col">Total Tokens</th>
+                <th class="num-col">Custo USD</th>
+                <th class="num-col">Economizado</th>
+              </tr>
+            </thead>
+            <tbody id="models-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top Projetos / Workspaces</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Projeto</th>
+                <th>App</th>
+                <th class="num-col">Chamadas</th>
+                <th class="num-col">Tokens Totais</th>
+                <th class="num-col">Custo Estimado</th>
+              </tr>
+            </thead>
+            <tbody id="projects-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: AUTOPILOT & QUOTA SHIELD -->
+    <section id="tab-autopilot" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Regras do Token Autopilot &amp; Quota Shield</div>
+          <div class="check-row">
+            <input type="checkbox" id="ap-enabled" />
+            <label for="ap-enabled"><strong>Ativar Autopilot</strong> (proteção ativa no proxy <code>http://127.0.0.1:31420/v1</code>)</label>
+          </div>
+          <div class="check-row">
+            <input type="checkbox" id="ap-cb" />
+            <label for="ap-cb"><strong>Circuit Breaker Anti-Loop</strong> (bloqueia rajadas anômalas automaticamente)</label>
+          </div>
+          <div class="form-grid" style="margin-top:12px;">
+            <div class="field">
+              <label>Janela de Rajada (segundos)</label>
+              <input type="number" id="ap-window" />
+            </div>
+            <div class="field">
+              <label>Limite de Tokens na Rajada</label>
+              <input type="number" id="ap-burst" />
+            </div>
+            <div class="field">
+              <label>Orçamento Diário (tokens)</label>
+              <input type="number" id="ap-daily" />
+            </div>
+            <div class="field">
+              <label>Gatilho de Downgrade (%)</label>
+              <input type="number" id="ap-pct" />
+            </div>
+            <div class="field">
+              <label>Modelos Pesados (padrões)</label>
+              <input type="text" id="ap-heavy" />
+            </div>
+            <div class="field">
+              <label>Modelo de Fallback</label>
+              <input type="text" id="ap-fallback-model" />
+            </div>
+            <div class="field">
+              <label>Rota de Fallback</label>
+              <select id="ap-fallback-up">
+                <option value="freellmapi">FreeLLMAPI (:31415)</option>
+                <option value="rwb">Roteador WB (:31416)</option>
+                <option value="local">llama-server Local (:8080)</option>
+                <option value="ollama">Ollama Local (:11434)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Teto Input p/ Offload Local (tokens)</label>
+              <input type="number" id="ap-offload" />
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-save-ap" class="primary">Salvar Políticas</button>
+            <button id="btn-sim-ap">Simular Chamada Pesada</button>
+          </div>
+          <div id="sim-result" style="margin-top:10px;font-size:12.5px;color:var(--teal);"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Como Pluggar JV2, ChatWB &amp; MonitorB3 no Proxy Espelho</div>
+          <p style="color:var(--muted);margin-bottom:10px;">
+            Aponte qualquer cliente OpenAI-compatível para o gateway local do TokenPulse. Ele encaminha para o RWB (<code>:31416</code>), FreeLLMAPI (<code>:31415</code>) ou <code>llama-server (:8080)</code>, grava 100% dos tokens e aplica o Circuit Breaker em tempo real:
+          </p>
+          <pre class="codebox mono">Base URL:  http://127.0.0.1:31420/v1
+Headers opcionais:
+  X-WB-App: JV2 | ChatWB | MonitorB3 | OpenBot
+  X-WB-Upstream: rwb | freellmapi | local | ollama
+  X-WB-Project: NomeDoProjeto
+
+Telemetria direta (Gemini STT, ElevenLabs TTS, MCP):
+  POST http://127.0.0.1:31420/api/ingest
+  POST http://127.0.0.1:31420/api/ingest/mcp</pre>
+          <div class="card-title" style="margin-top:16px;">Alertas Recentes do Circuit Breaker</div>
+          <div id="alerts-list" style="max-height:180px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: SOVEREIGNTY, CAVEMAN & OBSIDIAN -->
+    <section id="tab-brain" class="tab-pane">
+      <div class="grid-3">
+        <div class="card">
+          <div class="kpi-label">Soberania Local (GPU)</div>
+          <div class="kpi-value c-teal mono" id="br-sov">—</div>
+          <div class="kpi-sub" id="br-sov-sub">Local vs Nuvem</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Sessões Caveman Analisadas</div>
+          <div class="kpi-value c-violet mono" id="br-cav">—</div>
+          <div class="kpi-sub" id="br-cav-sub">~/.claude/.caveman-history.jsonl</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Orçamento Consumido Hoje</div>
+          <div class="kpi-value c-amber mono" id="br-today">—</div>
+          <div class="kpi-sub" id="br-today-sub">Consulta disponível via /api/brain</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Candidatos de Offload para llama-server (:8080) <span class="sub">Chamadas curtas na nuvem</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>App</th>
+                  <th>Modelo Atual</th>
+                  <th class="num-col">Chamadas</th>
+                  <th class="num-col">Média Input</th>
+                  <th class="num-col">Economia Potencial</th>
+                </tr>
+              </thead>
+              <tbody id="offload-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ROI Real do Modo Caveman (Claude)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Modo</th>
+                  <th class="num-col">Sessões</th>
+                  <th class="num-col">Turnos</th>
+                  <th class="num-col">Output Total</th>
+                  <th class="num-col">Média / Turno</th>
+                </tr>
+              </thead>
+              <tbody id="caveman-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Digest Diário para o Segundo Cérebro (Obsidian / Backbone do Cérebro)</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <select id="digest-days">
+            <option value="1">Últimas 24h</option>
+            <option value="7">Últimos 7 dias</option>
+            <option value="30">Últimos 30 dias</option>
+          </select>
+          <input id="obsidian-token" type="password" placeholder="Token Obsidian Local REST (opcional — se vazio, salva cópia local)" style="flex:1;min-width:260px;" />
+          <button id="btn-digest" class="primary">Gerar &amp; Salvar Digest</button>
+        </div>
+        <div id="digest-status" style="font-size:12.5px;color:var(--teal);margin-bottom:8px;"></div>
+        <pre class="codebox mono" id="digest-preview">Clique em "Gerar &amp; Salvar Digest" para consolidar o resumo em Markdown.</pre>
+      </div>
+    </section>
+
+    <!-- TAB 7: DISKPULSE (MONITORAMENTO DE ESPAÇO EM DISCO) -->
+    <section id="tab-disks" class="tab-pane">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div id="dp-alert-pills" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;"></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="dp-scan-status" style="font-size:12px;color:var(--muted);"></span>
+          <button id="dp-btn-scan" class="primary">Varrer Discos Agora</button>
+        </div>
+      </div>
+
+      <div id="dp-drive-grid" class="dp-drive-grid"></div>
+
+      <!-- Barra de Controles acima do Gráfico & Lista -->
+      <div class="dp-toolbar">
+        <div class="dp-toolbar-group">
+          <div class="dp-segmented" title="Modo de visualização">
+            <button class="dp-seg-btn active" data-view="details">☰ Detalhes</button>
+            <button class="dp-seg-btn" data-view="content">⊞ Conteúdo</button>
+          </div>
+
+          <select id="dp-sort-select" title="Ordenação">
+            <option value="added_desc">Ordenar: Maior Adição (+GB)</option>
+            <option value="size_desc">Ordenar: Maior Tamanho Total</option>
+            <option value="name_asc">Ordenar: Nome (A–Z)</option>
+            <option value="name_desc">Ordenar: Nome (Z–A)</option>
+            <option value="recent_desc">Ordenar: Mais Recente</option>
+          </select>
+
+          <select id="dp-period-select" title="Período">
+            <option value="today" selected>Período: Hoje</option>
+            <option value="6h">Últimas 6h</option>
+            <option value="24h">Últimas 24h</option>
+            <option value="7d">Últimos 7 dias</option>
+            <option value="30d">Últimos 30 dias</option>
+            <option value="baseline">Desde o Baseline</option>
+          </select>
+
+          <select id="dp-drive-select" title="Unidade">
+            <option value="all">Todos os Discos</option>
+          </select>
+
+          <select id="dp-sev-select" title="Semáforo">
+            <option value="all">Todos os Sinais</option>
+            <option value="alerts">Apenas Alertas (🟡 + 🔴)</option>
+            <option value="red">🔴 Crítico (&gt; 5 GB)</option>
+            <option value="yellow">🟡 Atenção (&gt; 3 GB)</option>
+          </select>
+        </div>
+
+        <div class="dp-toolbar-group">
+          <input id="dp-search-input" type="text" placeholder="Filtrar pasta ou agente..." style="min-width:190px;" />
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;">
+            <input id="dp-include-parents" type="checkbox" /> Pastas pai
+          </label>
+        </div>
+      </div>
+
+      <!-- Gráfico Interativo de Consumo por Pasta -->
+      <div class="dp-chart-card">
+        <div class="dp-chart-header">
+          <div class="dp-chart-title">Para onde foi o espaço nos discos</div>
+          <div id="dp-chart-sub" class="dp-chart-sub"></div>
+        </div>
+        <div id="dp-chart-bars"></div>
+      </div>
+
+      <!-- Visualização Modo Detalhes (Tabela) -->
+      <div id="dp-details-wrap" class="card">
+        <div class="table-wrap">
+          <table class="dp-table">
+            <thead>
+              <tr>
+                <th>Sinal</th>
+                <th class="sortable" data-sort="name_asc">Pasta ↕</th>
+                <th>Disco</th>
+                <th class="sortable" data-sort="added_desc">Adicionado (+GB) ↕</th>
+                <th class="sortable" data-sort="size_desc">Tamanho Total ↕</th>
+                <th>Origem / Agente</th>
+                <th class="sortable" data-sort="recent_desc">Última Modif. ↕</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="dp-details-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Visualização Modo Conteúdo (Cards) -->
+      <div id="dp-content-wrap" class="dp-content-grid" style="display:none;"></div>
+
+      <!-- Forensics de Processos (Proposta 1) & Limites do Semáforo (Proposta 2) -->
+      <div class="dp-side-grid">
+        <div class="card">
+          <div class="card-title">Processos Escrevendo em Disco Agora (Forensics ao Vivo)</div>
+          <div id="dp-writers-list" class="dp-writers-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Configuração do Semáforo &amp; Watcher Zero-Peso</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+            <label style="font-size:12px;color:var(--muted);">🟡 Sinal Amarelo (GB)
+              <input id="dp-cfg-yellow" type="number" step="0.5" min="0.5" value="3.0" style="width:100%;margin-top:4px;" />
+            </label>
+            <label style="font-size:12px;color:var(--muted);">🔴 Sinal Vermelho (GB)
+              <input id="dp-cfg-red" type="number" step="0.5" min="1" value="5.0" style="width:100%;margin-top:4px;" />
+            </label>
+            <label style="font-size:12px;color:var(--muted);">Gatilho Watcher (MB livres)
+              <input id="dp-cfg-trigger" type="number" step="50" min="50" value="200" style="width:100%;margin-top:4px;" />
+            </label>
+            <label style="font-size:12px;color:var(--muted);">Ciclo completo (segundos)
+              <input id="dp-cfg-interval" type="number" step="60" min="60" value="600" style="width:100%;margin-top:4px;" />
+            </label>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="dp-btn-save-cfg" class="primary">Salvar Limites</button>
+            <button id="dp-btn-test-yellow">Testar 🟡 Disco</button>
+            <button id="dp-btn-test-red">Testar 🔴 Disco</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Drill-Down de Pasta -->
+  <div id="dp-modal-backdrop" class="dp-modal-backdrop">
+    <div class="dp-modal">
+      <div class="dp-modal-head">
+        <strong id="dp-modal-title" class="mono" style="font-size:13px;word-break:break-all;"></strong>
+        <button id="dp-modal-close" class="dp-btn-xs">Fechar ×</button>
+      </div>
+      <div id="dp-modal-body" class="dp-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
+    const fmtCompact = (n) => {
+      n = Number(n || 0);
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(Math.round(n));
+    };
+    const fmtUsd = (n) => '$' + Number(n || 0).toFixed(2);
+    const toast = (msg) => {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(window._t); window._t = setTimeout(() => el.style.display = 'none', 3200);
+    };
+
+    const appBadgeClass = (app) => {
+      const a = (app || '').toLowerCase();
+      if (a.includes('claude')) return '';
+      if (a.includes('codex')) return 'teal';
+      if (a.includes('openbot')) return 'violet';
+      if (a.includes('antigravity') || a.includes('gemini')) return 'amber';
+      if (a.includes('jv2') || a.includes('chatwb')) return 'rose';
+      return '';
+    };
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'firehose') loadEvents();
+        if (btn.dataset.tab === 'autopilot') loadAutopilot();
+        if (btn.dataset.tab === 'brain') loadBrain();
+        if (btn.dataset.tab === 'disks' && window.DiskPulse) window.DiskPulse.load();
+      });
+    });
+
+    function renderBarSvg(containerId, items, labelKey, valueKey, color = '#38bdf8') {
+      const el = document.getElementById(containerId);
+      if (!items || !items.length) {
+        el.innerHTML = '<p style="color:var(--muted);padding:24px 0;">Sem dados no período selecionado.</p>';
+        return;
+      }
+      const maxVal = Math.max(...items.map(i => Number(i[valueKey] || 0)), 1);
+      const W = 640, H = 220, padL = 12, padR = 12, padT = 18, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const barW = Math.max(6, (plotW / items.length) - 4);
+      const step = plotW / items.length;
+      let bars = '';
+      items.forEach((it, idx) => {
+        const v = Number(it[valueKey] || 0);
+        const bh = Math.max(2, (v / maxVal) * plotH);
+        const x = padL + idx * step + (step - barW) / 2;
+        const y = padT + plotH - bh;
+        const lbl = String(it[labelKey]).slice(-5);
+        const showLbl = items.length <= 16 || idx % Math.ceil(items.length / 12) === 0;
+        bars += `<g>
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${color}" opacity="0.88">
+            <title>${it[labelKey]}: ${fmt(v)} tokens (${fmt(it.calls)} chamadas)</title>
+          </rect>
+          ${showLbl ? `<text x="${(x + barW/2).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${lbl}</text>` : ''}
+        </g>`;
+      });
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">
+        <line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#24324a" />
+        ${bars}
+      </svg>`;
+    }
+
+    function renderHeatmap(rows) {
+      const days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+      const map = new Map();
+      let maxV = 1;
+      (rows || []).forEach(r => {
+        const k = `${r.local_dow}-${r.local_hour}`;
+        const v = Number(r.total_tokens || 0);
+        map.set(k, { tokens: v, calls: r.calls || 0 });
+        if (v > maxV) maxV = v;
+      });
+      let html = '<div class="heatmap-grid"><div></div>';
+      for (let h = 0; h < 24; h++) html += `<div class="hm-label mono">${String(h).padStart(2,'0')}</div>`;
+      for (let d = 0; d < 7; d++) {
+        html += `<div class="hm-label" style="text-align:right;padding-right:6px;">${days[d]}</div>`;
+        for (let h = 0; h < 24; h++) {
+          const item = map.get(`${d}-${h}`) || { tokens: 0, calls: 0 };
+          const ratio = item.tokens / maxV;
+          let bg = '#182235';
+          if (ratio > 0) {
+            const alpha = (0.18 + ratio * 0.82).toFixed(2);
+            bg = `rgba(56, 189, 248, ${alpha})`;
+          }
+          html += `<div class="hm-cell" style="background:${bg}" title="${days[d]} ${String(h).padStart(2,'0')}h: ${fmt(item.tokens)} tokens (${fmt(item.calls)} chamadas)"></div>`;
+        }
+      }
+      html += '</div>';
+      document.getElementById('heatmap-container').innerHTML = html;
+    }
+
+    async function loadSummary() {
+      const days = document.getElementById('period-select').value;
+      const app = document.getElementById('app-select').value;
+      const res = await fetch(`/api/summary?days=${days}&app=${encodeURIComponent(app)}`);
+      const d = await res.json();
+      const t = d.totals || {};
+
+      // Populate app filter once/keep selection
+      const sel = document.getElementById('app-select');
+      const cur = sel.value;
+      const opts = ['<option value="all">Todos os Apps</option>'].concat(
+        (d.all_apps || []).map(a => `<option value="${a}" ${a===cur?'selected':''}>${a}</option>`)
+      );
+      sel.innerHTML = opts.join('');
+
+      document.getElementById('kpi-tokens').textContent = fmtCompact(t.total_tokens);
+      document.getElementById('kpi-tokens-sub').textContent = `In ${fmtCompact(t.input_tokens)} · Out ${fmtCompact(t.output_tokens)} · Cache ${fmtCompact(t.cache_read_tokens)}`;
+      document.getElementById('kpi-calls').textContent = fmt(t.calls);
+      document.getElementById('kpi-calls-sub').textContent = `${t.active_apps || 0} apps · ${t.active_models || 0} modelos`;
+      document.getElementById('kpi-cost').textContent = fmtUsd(t.cost_usd);
+      document.getElementById('kpi-saved').textContent = fmtUsd(t.saved_usd);
+      document.getElementById('kpi-cache').textContent = `${t.cache_hit_pct || 0}%`;
+      document.getElementById('kpi-sov-sub').textContent = `Soberania local: ${t.local_sovereignty_pct || 0}%`;
+      document.getElementById('daily-sub').textContent = `${(d.by_day || []).length} dias com atividade`;
+      document.getElementById('last-scan-label').textContent = d.last_scan_utc ? `Última varredura: ${new Date(d.last_scan_utc).toLocaleTimeString('pt-BR')}` : '';
+
+      renderBarSvg('daily-chart', d.by_day || [], 'local_date', 'total_tokens', '#38bdf8');
+
+      // By app bars
+      const appEl = document.getElementById('app-bars');
+      const apps = d.by_app || [];
+      const maxApp = Math.max(...apps.map(a => a.total_tokens || 0), 1);
+      appEl.innerHTML = apps.length ? apps.map(a => {
+        const pct = Math.max(2, (a.total_tokens / maxApp) * 100);
+        return `<div class="bar-row">
+          <div class="bar-head">
+            <span><span class="badge ${appBadgeClass(a.app)}">${a.app}</span> <span style="color:var(--muted);font-size:12px;">${fmt(a.calls)} chamadas</span></span>
+            <span class="mono"><strong>${fmtCompact(a.total_tokens)}</strong> <span style="color:var(--muted);">(${fmtUsd(a.cost_usd)})</span></span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+        </div>`;
+      }).join('') : '<p style="color:var(--muted);">Nenhum evento registrado ainda.</p>';
+
+      // Services
+      const svcs = d.services || [];
+      document.getElementById('services-grid').innerHTML = svcs.map(s => `
+        <div class="svc-item">
+          <div class="svc-top">
+            <span>${s.name}</span>
+            <span class="dot ${s.online ? '' : 'off'}"></span>
+          </div>
+          <div class="svc-meta mono">127.0.0.1:${s.port} · ${s.online ? `${s.detail} (${s.latency_ms} ms)` : 'Offline'}</div>
+          ${s.models && s.models.length ? `<div class="svc-meta" style="color:var(--teal);">${s.models.slice(0,3).join(', ')}</div>` : ''}
+        </div>
+      `).join('');
+
+      // Heatmap & hourly
+      renderHeatmap(d.heatmap || []);
+      const hourMap = new Map((d.by_hour || []).map(h => [h.local_hour, h]));
+      const fullHours = Array.from({length: 24}, (_, h) => ({
+        local_hour: String(h).padStart(2,'0') + 'h',
+        total_tokens: (hourMap.get(h) || {}).total_tokens || 0,
+        calls: (hourMap.get(h) || {}).calls || 0,
+      }));
+      renderBarSvg('hourly-chart', fullHours, 'local_hour', 'total_tokens', '#2dd4bf');
+
+      // Models & Projects tables
+      document.getElementById('models-tbody').innerHTML = (d.by_model || []).map(m => `
+        <tr>
+          <td class="mono">${m.model}</td>
+          <td>${m.provider}</td>
+          <td class="num-col mono">${fmt(m.calls)}</td>
+          <td class="num-col mono">${fmtCompact(m.input_tokens)}</td>
+          <td class="num-col mono">${fmtCompact(m.output_tokens)}</td>
+          <td class="num-col mono">${fmtCompact(m.cache_read_tokens)}</td>
+          <td class="num-col mono"><strong>${fmtCompact(m.total_tokens)}</strong></td>
+          <td class="num-col mono c-amber">${fmtUsd(m.cost_usd)}</td>
+          <td class="num-col mono c-green">${fmtUsd(m.saved_usd)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="9" style="color:var(--muted);">Sem modelos registrados.</td></tr>';
+
+      document.getElementById('projects-tbody').innerHTML = (d.by_project || []).map(p => `
+        <tr>
+          <td><strong>${p.project}</strong></td>
+          <td><span class="badge ${appBadgeClass(p.app)}">${p.app}</span></td>
+          <td class="num-col mono">${fmt(p.calls)}</td>
+          <td class="num-col mono">${fmtCompact(p.total_tokens)}</td>
+          <td class="num-col mono c-amber">${fmtUsd(p.cost_usd)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Sem projetos registrados.</td></tr>';
+    }
+
+    async function loadEvents() {
+      const app = document.getElementById('app-select').value;
+      const model = document.getElementById('filter-model').value.trim() || 'all';
+      const res = await fetch(`/api/events?limit=120&app=${encodeURIComponent(app)}&model=${encodeURIComponent(model)}`);
+      const d = await res.json();
+      document.getElementById('events-tbody').innerHTML = (d.events || []).map(e => `
+        <tr>
+          <td class="mono" style="white-space:nowrap;">${new Date(e.ts_utc).toLocaleString('pt-BR')}</td>
+          <td><span class="badge ${appBadgeClass(e.app)}">${e.app}</span></td>
+          <td class="mono">${e.model}</td>
+          <td>${e.project || '—'}</td>
+          <td class="num-col mono">${fmt(e.input_tokens)}</td>
+          <td class="num-col mono">${fmt(e.output_tokens)}</td>
+          <td class="num-col mono">${fmt(e.cache_read_tokens)}</td>
+          <td class="num-col mono"><strong>${fmt(e.total_tokens)}</strong></td>
+          <td class="num-col mono c-amber">${fmtUsd(e.cost_usd)}</td>
+          <td class="mono" style="color:var(--muted);font-size:11.5px;">${e.source}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="10" style="color:var(--muted);">Nenhuma chamada encontrada.</td></tr>';
+    }
+
+    async function loadAutopilot() {
+      const res = await fetch('/api/autopilot/rules');
+      const d = await res.json();
+      const r = d.rules || {};
+      document.getElementById('ap-enabled').checked = !!r.enabled;
+      document.getElementById('ap-cb').checked = !!r.circuit_breaker_enabled;
+      document.getElementById('ap-window').value = r.burst_window_sec || 120;
+      document.getElementById('ap-burst').value = r.burst_token_limit || 120000;
+      document.getElementById('ap-daily').value = r.daily_token_budget || 5000000;
+      document.getElementById('ap-pct').value = r.downgrade_threshold_pct || 80;
+      document.getElementById('ap-heavy').value = r.heavy_model_pattern || '';
+      document.getElementById('ap-fallback-model').value = r.fallback_model || '';
+      document.getElementById('ap-fallback-up').value = r.fallback_upstream || 'freellmapi';
+      document.getElementById('ap-offload').value = r.local_offload_max_input_tokens || 1500;
+
+      const alerts = d.alerts || [];
+      document.getElementById('alerts-list').innerHTML = alerts.length ? alerts.map(a => `
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;">
+          <span class="badge ${a.severity==='critical'?'rose':'amber'}">${a.rule_type}</span>
+          <span style="margin-left:6px;">${a.message}</span>
+          <div style="color:var(--muted);font-size:11px;margin-top:2px;">${new Date(a.ts_utc).toLocaleString('pt-BR')} · ação: ${a.action_taken}</div>
+        </div>
+      `).join('') : '<p style="color:var(--muted);font-size:12.5px;">Nenhum alerta disparado ainda.</p>';
+    }
+
+    async function loadBrain() {
+      const days = Math.max(1, Number(document.getElementById('period-select').value) || 30);
+      const res = await fetch(`/api/brain?days=${days}`);
+      const d = await res.json();
+      const s = d.sovereignty || {};
+      const c = d.caveman || {};
+      const tb = d.today_budget || {};
+
+      document.getElementById('br-sov').textContent = `${s.sovereignty_pct || 0}%`;
+      document.getElementById('br-sov-sub').textContent = `Local: ${fmtCompact(s.local_tokens)} · Nuvem: ${fmtCompact(s.cloud_tokens)}`;
+      document.getElementById('br-cav').textContent = fmt(c.total_sessions || 0);
+      document.getElementById('br-cav-sub').textContent = `Modo ativo: ${fmtCompact(c.active_mode_output_tokens)} · Normal: ${fmtCompact(c.normal_mode_output_tokens)}`;
+      document.getElementById('br-today').textContent = `${tb.budget_used_pct || 0}%`;
+      document.getElementById('br-today-sub').textContent = `${fmtCompact(tb.tokens)} / ${fmtCompact(tb.daily_budget)} tokens hoje`;
+
+      document.getElementById('offload-tbody').innerHTML = (d.offload_candidates || []).map(o => `
+        <tr>
+          <td><span class="badge ${appBadgeClass(o.app)}">${o.app}</span></td>
+          <td class="mono">${o.model}</td>
+          <td class="num-col mono">${fmt(o.candidate_calls)}</td>
+          <td class="num-col mono">${fmt(o.avg_input)}</td>
+          <td class="num-col mono c-green">${fmtUsd(o.avoidable_usd)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Nenhum candidato de offload detectado no período.</td></tr>';
+
+      document.getElementById('caveman-tbody').innerHTML = (c.by_mode || []).map(m => `
+        <tr>
+          <td><span class="badge violet">${m.mode}</span></td>
+          <td class="num-col mono">${fmt(m.sessions)}</td>
+          <td class="num-col mono">${fmt(m.turns)}</td>
+          <td class="num-col mono">${fmtCompact(m.output_tokens)}</td>
+          <td class="num-col mono">${fmt(m.avg_output_per_turn)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Sem dados do Caveman encontrados.</td></tr>';
+    }
+
+    // Event bindings
+    document.getElementById('period-select').addEventListener('change', () => { loadSummary(); loadBrain(); });
+    document.getElementById('app-select').addEventListener('change', () => { loadSummary(); loadEvents(); });
+    document.getElementById('btn-refresh-events').addEventListener('click', loadEvents);
+    document.getElementById('btn-csv').addEventListener('click', () => window.open('/api/export/csv', '_blank'));
+
+    document.getElementById('btn-scan').addEventListener('click', async () => {
+      toast('Sincronizando logs e serviços locais...');
+      const r = await fetch('/api/scan', { method: 'POST' });
+      const j = await r.json();
+      await loadSummary();
+      toast(`Sincronizado: +${j.added} novos eventos capturados.`);
+    });
+
+    document.getElementById('btn-save-ap').addEventListener('click', async () => {
+      const payload = {
+        enabled: document.getElementById('ap-enabled').checked ? 1 : 0,
+        circuit_breaker_enabled: document.getElementById('ap-cb').checked ? 1 : 0,
+        burst_window_sec: Number(document.getElementById('ap-window').value),
+        burst_token_limit: Number(document.getElementById('ap-burst').value),
+        daily_token_budget: Number(document.getElementById('ap-daily').value),
+        downgrade_threshold_pct: Number(document.getElementById('ap-pct').value),
+        heavy_model_pattern: document.getElementById('ap-heavy').value,
+        fallback_model: document.getElementById('ap-fallback-model').value,
+        fallback_upstream: document.getElementById('ap-fallback-up').value,
+        local_offload_max_input_tokens: Number(document.getElementById('ap-offload').value),
+      };
+      await fetch('/api/autopilot/rules', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      toast('Políticas do Autopilot salvas no SQLite!');
+    });
+
+    document.getElementById('btn-sim-ap').addEventListener('click', async () => {
+      const r = await fetch('/api/autopilot/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app: 'JV2', model: 'claude-opus-4-5', est_input_tokens: 4000 }),
+      });
+      const j = await r.json();
+      document.getElementById('sim-result').textContent = `Decisão: [${j.action.toUpperCase()}] -> modelo ${j.target_model} (${j.reason})`;
+      loadAutopilot();
+    });
+
+    document.getElementById('btn-digest').addEventListener('click', async () => {
+      const days = Number(document.getElementById('digest-days').value);
+      const token = document.getElementById('obsidian-token').value.trim();
+      const r = await fetch('/api/brain/digest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ days, obsidian_token: token }),
+      });
+      const j = await r.json();
+      document.getElementById('digest-status').textContent = `${j.message} — Salvo em: ${j.local_path}`;
+      document.getElementById('digest-preview').textContent = j.markdown;
+      toast('Digest gerado com sucesso!');
+    });
+
+    // SSE Live Stream
+    function connectSSE() {
+      const es = new EventSource('/api/stream');
+      es.onopen = () => {
+        document.getElementById('sse-dot').classList.remove('off');
+        document.getElementById('sse-label').textContent = 'Ao vivo (SSE)';
+      };
+      es.onerror = () => {
+        document.getElementById('sse-dot').classList.add('off');
+        document.getElementById('sse-label').textContent = 'Reconectando...';
+      };
+      es.addEventListener('scan_update', () => loadSummary());
+      es.addEventListener('live_event', () => { loadSummary(); loadEvents(); });
+      es.addEventListener('services_update', () => loadSummary());
+      es.addEventListener('disk_update', () => { if (window.DiskPulse) window.DiskPulse.onDiskUpdate(); });
+    }
+
+    // Init
+    loadSummary();
+    connectSSE();
+  </script>
+  <script src="/static/disk_monitor.js"></script>
+</body>
+</html>
+
